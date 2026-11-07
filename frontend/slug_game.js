@@ -1373,6 +1373,41 @@ function copyRoomId() {
             ['hungry', '肚子餓', 'Hungry'], ['eat', '吃海藻', 'Yummy'], ['cold', '好冷', 'Cold'], ['hot', '好熱', 'Hot'],
             ['sick', '生病', 'Sick'], ['dead', '靈魂出竅', 'Dead'], ['rich', '發財', 'Rich']
         ].map(([id, zh, en]) => ({ id, zh, en }));
+        // 👾 像素海兔（_tools/draw_pixel_stickers.py 畫的），原本風格、像素風格都能用
+        [
+            ['pxhappy', '像素・開心', 'Pixel Happy'],
+            ['pxlove', '像素・喜歡你', 'Pixel Love'],
+            ['pxcry', '像素・哭哭', 'Pixel Cry'],
+            ['pxangry', '像素・氣噗噗', 'Pixel Angry'],
+            ['pxshock', '像素・嚇到', 'Pixel Shocked'],
+            ['pxsleep', '像素・睡覺', 'Pixel Sleepy'],
+            ['pxthink', '像素・思考', 'Pixel Thinking'],
+            ['pxok', '像素・好喔', 'Pixel OK'],
+            ['pxshy', '像素・害羞', 'Pixel Shy'],
+            ['pxeat', '像素・吃海藻', 'Pixel Yummy'],
+            ['pxrich', '像素・發財', 'Pixel Rich'],
+            ['pxhot', '像素・好熱', 'Pixel Hot'],
+            ['pxcold', '像素・好冷', 'Pixel Cold'],
+            ['pxparty', '像素・慶祝', 'Pixel Party'],
+            ['pxbottle', '像素・漂流瓶', 'Pixel Bottle'],
+            ['pxnight', '像素・晚安', 'Pixel Good night'],
+            ['pxlol', '像素・笑到流淚', 'Pixel LOL'],
+            ['pxwink', '像素・眨眼', 'Pixel Wink'],
+            ['pxkiss', '像素・親親', 'Pixel Kiss'],
+            ['pxplease', '像素・拜託', 'Pixel Please'],
+            ['pxhmph', '像素・哼', 'Pixel Hmph'],
+            ['pxdizzy', '像素・頭暈', 'Pixel Dizzy'],
+            ['pxsick', '像素・生病', 'Pixel Sick'],
+            ['pxghost', '像素・靈魂出竅', 'Pixel Ghost'],
+            ['pxidea', '像素・想到了', 'Pixel Idea'],
+            ['pxno', '像素・不要', 'Pixel No'],
+            ['pxsing', '像素・唱歌', 'Pixel Singing'],
+            ['pxgift', '像素・送你', 'Pixel Gift'],
+            ['pxboba', '像素・珍奶', 'Pixel Boba'],
+            ['pxcool', '像素・戴墨鏡', 'Pixel Cool'],
+            ['pxsweat', '像素・尷尬', 'Pixel Sweat'],
+            ['pxrain', '像素・下雨天', 'Pixel Rainy'],
+        ].forEach(([id, zh, en]) => STICKERS.push({ id, zh, en, pixel: true }));
         // 🖍️ 翻牌對決 30 勝的「作者的塗鴉」：作者手繪的 13 張（doodle1～doodle13）
         //    還沒解鎖的人面板裡看不到、也送不出去；收到別人送的一律照常顯示
         const DOODLE_REWARD_WINS = 30;
@@ -1440,7 +1475,7 @@ function copyRoomId() {
             usableStickers().forEach(st => {
                 const btn = document.createElement('button');
                 btn.type = 'button';
-                btn.className = 'chat-sticker' + (st.doodle ? ' is-doodle' : '');
+                btn.className = 'chat-sticker' + (st.doodle ? ' is-doodle' : '') + (st.pixel ? ' is-pixel' : '');
                 btn.dataset.id = st.id;
                 if (role) btn.setAttribute('role', role);
                 const img = document.createElement('img');
@@ -4516,6 +4551,19 @@ const i18n = {
             // 🌟 28 ~ 32：頂級殿堂系列（海神藍、母體翠綠、神域暖黃、仙境洋紅、皇家金）
         };
 
+        // 🕹️ 像素風格（網站設定）：插畫背景換成另外畫的 Q 版像素背景（_tools/draw_pixel_scenes.py）
+        //    每個場景有手機直式（portrait）與電腦寬版（wide）兩張，商店縮圖用直式那張
+        const PIXEL_BGS = ['cozy_room', 'sunshine_grassland', 'sunny_park', 'misty_forest', 'breeze_morning', 'afternoon_tea',
+            'cherry_park', 'bamboo_grove', 'rainy_street', 'autumn_leaves', 'starry_night', 'candy_land'];
+        if (window.PixelStyle && window.PixelStyle.on) {
+            const pixelBgUrl = (key, mode) => `url("images/pixel/bg/${key}_${mode === 'portrait' ? 'portrait' : 'wide'}.png") center center / cover no-repeat`;
+            PIXEL_BGS.forEach((key) => {
+                if (!bgData[key]) return;
+                bgData[key].style = (mode) => pixelBgUrl(key, mode);
+                bgData[key].preview = () => pixelBgUrl(key, 'portrait');
+            });
+        }
+
         const svgLib = {
             // 🌟 鮮嫩可口的翠綠海藻
             algae: `<svg viewBox="0 0 100 100" style="width:100%; height:100%; overflow:visible;">
@@ -6397,6 +6445,24 @@ slugEl.style.transform = slugTransform(`scaleX(${direction})`);
             }
         }
         // 🌟 【切換語言小幫手】
+        // 👾 海兔遊戲的像素風格：跟首頁網站設定分開（pixel.js 用 slug_style），切換後重新整理
+        function togglePixelStyle() {
+            if (!window.PixelStyle) return;
+            PixelStyle.set(!PixelStyle.on);
+        }
+        function renderPixelBtn() {
+            const btn = document.getElementById('btnPixel');
+            if (!btn) return;
+            const on = !!(window.PixelStyle && PixelStyle.on);
+            const label = currLang === 'en' ? (on ? 'Original' : 'Pixel') : (on ? '原本' : '像素');
+            const title = currLang === 'en' ? (on ? 'Switch back to the original style' : 'Switch to pixel style') : (on ? '切回原本的樣子' : '切換成像素風格');
+            const txt = document.getElementById('txtPixelBtn');
+            if (txt) txt.textContent = label;
+            btn.title = title;
+            btn.setAttribute('aria-label', title);
+            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        }
+
         function toggleLang() {
             currLang = currLang === 'zh' ? 'en' : 'zh';
             updateLangUI();
@@ -6419,6 +6485,7 @@ function updateLangUI() {
             const t = i18n[currLang];
             document.getElementById('btnBack').innerText = t.backBtn;
             document.getElementById('btnLang').innerText = t.langBtn;
+            renderPixelBtn();
             document.getElementById('txtPts').innerText = t.points;
             // 開場動畫還在畫面上的話，字樣也跟著語系走
             // （底下那行載入進度的文字由 loadingUI 自己管，這裡不要去蓋掉它）
@@ -7086,6 +7153,8 @@ function tryItem(key, type) {
                 if (!fade) stage.style.transition = 'none';
                 stage.style.background = value;
                 stage.dataset.bgStyle = String(value);
+                // 像素風格的 Q 版背景是小張的像素圖，放大時要保持一格一格
+                stage.style.imageRendering = String(value).includes('images/pixel/bg/') ? 'pixelated' : '';
                 if (!fade) {
                     void stage.offsetWidth;          // 先讓瀏覽器畫完再把漸變還回去
                     stage.style.transition = '';

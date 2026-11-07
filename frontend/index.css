@@ -5260,6 +5260,17 @@ textarea.custom-reply-input {
 .sticker-picker-item:hover { border-color: #f472b6; transform: translateY(-2px); }
 .sticker-picker-item:active { transform: scale(0.94); }
 .sticker-picker-item:focus-visible { outline: 3px solid #f472b6; outline-offset: 1px; }
+/* 貼圖分組標題（海兔貼圖／像素海兔），橫跨整排 */
+.sticker-picker-group {
+  grid-column: 1 / -1;
+  margin: 4px 2px 0;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #9d174d;
+}
+/* 像素海兔：放大也保持一格一格清楚 */
+.sticker-picker-item.is-pixel img,
+.md-sticker[src*="stickers/px"] { image-rendering: pixelated; }
 /* 手機：從畫面下方滑上來 */
 .sticker-picker.is-sheet {
   left: 0;

@@ -5003,6 +5003,7 @@ function highlightInHtml(html, keyword) {
 // =========================================
 // 🐰 海兔貼圖：發文、留言、回覆裡打 [[sticker:id]] 就會顯示成貼圖
 //   清單要跟 slug_game.js 的 STICKERS 一致（同一套圖，放在 images/stickers/）
+//   PIXEL_STICKERS 是另外畫的像素海兔（_tools/draw_pixel_stickers.py），原本風格、像素風格都能用
 // =========================================
 const STICKERS = [
   ["happy", "開心"], ["laugh", "笑到流淚"], ["love", "愛心眼"], ["shy", "害羞"], ["kiss", "親親"], ["wink", "眨眼"],
@@ -5013,7 +5014,41 @@ const STICKERS = [
   ["think", "思考"], ["idea", "想到了"], ["ok", "好喔"], ["no", "不要"], ["sleepy", "想睡"], ["night", "晚安"],
   ["hungry", "肚子餓"], ["eat", "吃海藻"], ["cold", "好冷"], ["hot", "好熱"], ["sick", "生病"], ["dead", "靈魂出竅"], ["rich", "發財"],
 ];
-const STICKER_NAME = new Map(STICKERS);
+const PIXEL_STICKERS = [
+  ["pxhappy", "像素・開心"],
+  ["pxlove", "像素・喜歡你"],
+  ["pxcry", "像素・哭哭"],
+  ["pxangry", "像素・氣噗噗"],
+  ["pxshock", "像素・嚇到"],
+  ["pxsleep", "像素・睡覺"],
+  ["pxthink", "像素・思考"],
+  ["pxok", "像素・好喔"],
+  ["pxshy", "像素・害羞"],
+  ["pxeat", "像素・吃海藻"],
+  ["pxrich", "像素・發財"],
+  ["pxhot", "像素・好熱"],
+  ["pxcold", "像素・好冷"],
+  ["pxparty", "像素・慶祝"],
+  ["pxbottle", "像素・漂流瓶"],
+  ["pxnight", "像素・晚安"],
+  ["pxlol", "像素・笑到流淚"],
+  ["pxwink", "像素・眨眼"],
+  ["pxkiss", "像素・親親"],
+  ["pxplease", "像素・拜託"],
+  ["pxhmph", "像素・哼"],
+  ["pxdizzy", "像素・頭暈"],
+  ["pxsick", "像素・生病"],
+  ["pxghost", "像素・靈魂出竅"],
+  ["pxidea", "像素・想到了"],
+  ["pxno", "像素・不要"],
+  ["pxsing", "像素・唱歌"],
+  ["pxgift", "像素・送你"],
+  ["pxboba", "像素・珍奶"],
+  ["pxcool", "像素・戴墨鏡"],
+  ["pxsweat", "像素・尷尬"],
+  ["pxrain", "像素・下雨天"],
+];
+const STICKER_NAME = new Map(STICKERS.concat(PIXEL_STICKERS));
 const STICKER_TOKEN_RE = /\[\[sticker:([a-z]+)\]\]/g;
 
 // 已經過安全過濾的 HTML：只在文字裡找貼圖代碼換成圖片（程式碼區塊裡的不換，讓人可以示範怎麼打）
@@ -5230,9 +5265,10 @@ window.openStickerPicker = function (btn) {
       <span>選一張海兔貼圖</span>
       <button type="button" class="sticker-picker-close" aria-label="關閉">✕</button>
     </div>
-    <div class="sticker-picker-grid">${STICKERS.map(([id, zh]) =>
-      `<button type="button" class="sticker-picker-item" data-id="${id}" title="${zh}" aria-label="${zh}"><img src="images/stickers/${id}.svg" alt="" loading="lazy"></button>`,
-    ).join("")}</div>`;
+    <div class="sticker-picker-grid">${[["海兔貼圖", STICKERS], ["像素海兔", PIXEL_STICKERS]].map(([title, list]) =>
+      `<div class="sticker-picker-group">${title}</div>${list.map(([id, zh]) =>
+        `<button type="button" class="sticker-picker-item${id.startsWith("px") ? " is-pixel" : ""}" data-id="${id}" title="${zh}" aria-label="${zh}"><img src="images/stickers/${id}.svg" alt="" loading="lazy"></button>`,
+      ).join("")}`).join("")}</div>`;
   box.querySelector(".sticker-picker-close").addEventListener("click", closeStickerPicker);
   box.querySelectorAll(".sticker-picker-item").forEach((item) =>
     item.addEventListener("click", () => {
