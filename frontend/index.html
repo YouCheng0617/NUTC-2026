@@ -4,8 +4,9 @@
     <meta charset="UTF-8" />
     <!-- 伺服器壞掉時跳出「伺服器整理中」（要在其他程式之前載入） -->
     <script src="config.js?v=1"></script>
-    <script src="i18n-en.js?v=3"></script>
+    <script src="i18n-en.js?v=6"></script>
     <script src="i18n.js?v=1"></script>
+    <script src="pixel.js?v=10"></script>
     <script src="server-status.js?v=4"></script>
     <!-- 網站風格的彈窗（取代瀏覽器內建的 alert / confirm） -->
     <script src="ocean_dialog.js?v=1"></script>
@@ -17,7 +18,7 @@
     <link rel="icon" href="favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" href="images/icon-192.png" />
     <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
-    <link rel="stylesheet" href="index.css?v=69" />
+    <link rel="stylesheet" href="index.css?v=20261108px" />
     <link rel="stylesheet" href="daily_question.css?v=2" />
     <link rel="stylesheet" href="my_ocean.css?v=2" />
     <style>
@@ -1950,6 +1951,49 @@
             </script>
           </div>
 
+          <!-- 🕹️ 網站風格：存在 site_style，切換後整頁重新整理（pixel.js） -->
+          <div
+            class="setting-item"
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              gap: 12px;
+              padding: 12px 0;
+              border-bottom: 1px solid #eef2f6;
+            "
+          >
+            <div>
+              <div style="font-weight: bold; color: #333; font-size: 1rem">
+                網站風格
+              </div>
+              <div style="font-size: 0.8rem; color: #8899aa; margin-top: 3px">
+                原本的樣子，或復古像素風（海兔遊戲在遊戲裡另外切換）
+              </div>
+            </div>
+            <select
+              id="setting-style"
+              aria-label="網站風格"
+              onchange="PixelStyle.set(this.value === 'pixel')"
+              style="
+                padding: 8px 10px;
+                border: 2px solid #cfe5f3;
+                border-radius: 12px;
+                background: #f3f8fc;
+                color: #0b4a75;
+                font: inherit;
+                font-size: 16px;
+                font-weight: bold;
+              "
+            >
+              <option value="original">原本風格</option>
+              <option value="pixel">像素風格</option>
+            </select>
+            <script>
+              document.getElementById("setting-style").value = window.PixelStyle && PixelStyle.on ? "pixel" : "original";
+            </script>
+          </div>
+
           <div
             class="setting-item"
             style="
@@ -2160,7 +2204,7 @@
 
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
-    <script type="module" src="index.js?v=20261027toast"></script>
+    <script type="module" src="index.js?v=20261108px2"></script>
     <script defer src="daily_question.js?v=20261024cfg"></script>
     <script defer src="my_ocean.js?v=20261024cfg"></script>
     <script defer src="home_mobile.js?v=15"></script>

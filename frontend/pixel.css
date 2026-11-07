@@ -1,0 +1,171 @@
+/* 🕹️ 像素風格（全站共用，由 pixel.js 在選了「像素風格」時才載入）
+ *
+ * 只在 <html data-style="pixel"> 時生效：
+ *   - 全站換成像素中文字型「俐方體11號」（fonts/Cubic_11.woff2，OFL 授權，見 fonts/Cubic_11_OFL.txt）
+ *   - 小圓角變直角；圓形、膠囊形由 pixel.js 改成階梯狀的像素圓
+ *   - 圖片換成 images/pixel/ 裡的像素版（pixel.js 負責換網址），放大縮小不糊
+ *   - 柔和陰影由 pixel.js 改成硬邊陰影；海兔等大張 SVG 由 pixel.js 改用方塊排
+ *   驗證碼（#captcha-container）不套用
+ */
+@font-face {
+  font-family: "Cubic11";
+  src: url("fonts/Cubic_11.woff2") format("woff2");
+  font-display: swap;
+}
+
+html[data-style="pixel"] *,
+html[data-style="pixel"] *::before,
+html[data-style="pixel"] *::after {
+  font-family: "Cubic11", "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "PingFang TC", sans-serif !important;
+  border-radius: 0 !important;
+}
+
+/* Font Awesome 圖示要維持原本的圖示字型 */
+html[data-style="pixel"] .fa-solid, html[data-style="pixel"] .fa-solid::before,
+html[data-style="pixel"] .fa-regular, html[data-style="pixel"] .fa-regular::before,
+html[data-style="pixel"] .fas, html[data-style="pixel"] .fas::before,
+html[data-style="pixel"] .far, html[data-style="pixel"] .far::before,
+html[data-style="pixel"] .fa, html[data-style="pixel"] .fa::before {
+  font-family: "Font Awesome 6 Free" !important;
+}
+html[data-style="pixel"] .fa-brands, html[data-style="pixel"] .fa-brands::before,
+html[data-style="pixel"] .fab, html[data-style="pixel"] .fab::before {
+  font-family: "Font Awesome 6 Brands" !important;
+}
+
+/* 驗證碼維持原樣，才看得清楚 */
+html[data-style="pixel"] #captcha-container,
+html[data-style="pixel"] #captcha-container * {
+  font-family: inherit;
+}
+
+/* 像素版圖片放大縮小時保留方塊；其他圖片（教學截圖、使用者照片）照常平滑 */
+html[data-style="pixel"] img[src*="pixel/"],
+html[data-style="pixel"] canvas.px-canvas {
+  image-rendering: pixelated;
+}
+
+/* 按鈕按下去往下沉一格 */
+html[data-style="pixel"] button:not(:disabled):active {
+  transform: translate(2px, 2px);
+}
+html[data-style="pixel"] :focus-visible {
+  outline: 3px solid #2f8fd8;
+  outline-offset: 2px;
+}
+
+/* 捲軸也變方塊 */
+html[data-style="pixel"] ::-webkit-scrollbar { width: 12px; height: 12px; }
+html[data-style="pixel"] ::-webkit-scrollbar-track { background: rgba(11, 46, 79, 0.15); }
+html[data-style="pixel"] ::-webkit-scrollbar-thumb {
+  background: #5b9bd5;
+  border: 2px solid #0b2e4f;
+}
+
+/* 🍾 漂流瓶：照原本的設計（圓玻璃瓶身＋白色瓶口＋軟木塞）改成像素畫
+ *    瓶身是 32×32 格的像素圓（左上亮、右下深，白色外框），不用裁切，木塞和瓶口才不會被切掉 */
+html[data-style="pixel"] .post-card,
+html[data-style="pixel"] .drift-idle-bottle {
+  clip-path: none !important;
+  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' shape-rendering='crispEdges'><path fill='%23ffffff' fill-opacity='0.85' d='M14 0h4v1h-4zM10 1h4v1h-4zM18 1h4v1h-4zM8 2h2v1h-2zM22 2h2v1h-2zM7 3h1v1h-1zM24 3h1v1h-1zM5 4h2v1h-2zM25 4h2v1h-2zM4 5h1v1h-1zM27 5h1v1h-1zM4 6h1v1h-1zM27 6h1v1h-1zM3 7h1v1h-1zM28 7h1v1h-1zM2 8h1v1h-1zM29 8h1v1h-1zM2 9h1v1h-1zM29 9h1v1h-1zM1 10h1v1h-1zM30 10h1v1h-1zM1 11h1v1h-1zM30 11h1v1h-1zM1 12h1v1h-1zM30 12h1v1h-1zM1 13h1v1h-1zM30 13h1v1h-1zM0 14h1v1h-1zM31 14h1v1h-1zM0 15h1v1h-1zM31 15h1v1h-1zM0 16h1v1h-1zM31 16h1v1h-1zM0 17h1v1h-1zM31 17h1v1h-1zM1 18h1v1h-1zM30 18h1v1h-1zM1 19h1v1h-1zM30 19h1v1h-1zM1 20h1v1h-1zM30 20h1v1h-1zM1 21h1v1h-1zM30 21h1v1h-1zM2 22h1v1h-1zM29 22h1v1h-1zM2 23h1v1h-1zM29 23h1v1h-1zM3 24h1v1h-1zM28 24h1v1h-1zM4 25h1v1h-1zM27 25h1v1h-1zM4 26h1v1h-1zM27 26h1v1h-1zM5 27h2v1h-2zM25 27h2v1h-2zM7 28h1v1h-1zM24 28h1v1h-1zM8 29h2v1h-2zM22 29h2v1h-2zM10 30h4v1h-4zM18 30h4v1h-4zM14 31h4v1h-4z'/><path fill='%23e0f2fe' fill-opacity='0.75' d='M10 2h2v1h-2zM8 3h6v1h-6zM7 4h8v1h-8zM5 5h11v1h-11zM5 6h3v1h-3zM11 6h6v1h-6zM4 7h3v1h-3zM9 7h8v1h-8zM3 8h3v1h-3zM8 8h10v1h-10zM3 9h3v1h-3zM7 9h11v1h-11zM2 10h4v1h-4zM7 10h11v1h-11zM2 11h16v1h-16zM3 12h14v1h-14zM3 13h14v1h-14zM4 14h12v1h-12zM5 15h10v1h-10zM6 16h8v1h-8zM8 17h4v1h-4z'/><path fill='%23bfe6fb' fill-opacity='0.7' d='M14 1h4v1h-4zM12 2h10v1h-10zM14 3h9v1h-9zM15 4h8v1h-8zM16 5h8v1h-8zM17 6h7v1h-7zM17 7h7v1h-7zM18 8h6v1h-6zM18 9h6v1h-6zM18 10h6v1h-6zM18 11h6v1h-6zM2 12h1v1h-1zM17 12h7v1h-7zM2 13h1v1h-1zM17 13h7v1h-7zM1 14h3v1h-3zM16 14h8v1h-8zM1 15h4v1h-4zM15 15h8v1h-8zM1 16h5v1h-5zM14 16h9v1h-9zM1 17h7v1h-7zM12 17h10v1h-10zM2 18h19v1h-19zM2 19h19v1h-19zM2 20h18v1h-18zM2 21h16v1h-16zM3 22h14v1h-14zM5 23h10v1h-10z'/><path fill='%239bd6f7' fill-opacity='0.62' d='M23 3h1v1h-1zM23 4h2v1h-2zM24 5h3v1h-3zM24 6h3v1h-3zM24 7h4v1h-4zM24 8h5v1h-5zM24 9h5v1h-5zM24 10h6v1h-6zM24 11h6v1h-6zM24 12h6v1h-6zM24 13h5v1h-5zM24 14h5v1h-5zM23 15h6v1h-6zM23 16h6v1h-6zM22 17h6v1h-6zM21 18h7v1h-7zM21 19h6v1h-6zM20 20h7v1h-7zM18 21h8v1h-8zM17 22h8v1h-8zM3 23h2v1h-2zM15 23h9v1h-9zM4 24h19v1h-19zM5 25h17v1h-17zM5 26h16v1h-16zM7 27h12v1h-12zM8 28h9v1h-9zM10 29h3v1h-3z'/><path fill='%237cc6f0' fill-opacity='0.55' d='M29 13h1v1h-1zM29 14h2v1h-2zM29 15h2v1h-2zM29 16h2v1h-2zM28 17h3v1h-3zM28 18h2v1h-2zM27 19h3v1h-3zM27 20h3v1h-3zM26 21h4v1h-4zM25 22h4v1h-4zM24 23h5v1h-5zM23 24h5v1h-5zM22 25h5v1h-5zM21 26h6v1h-6zM19 27h6v1h-6zM17 28h7v1h-7zM13 29h9v1h-9zM14 30h4v1h-4z'/><path fill='%23ffffff' fill-opacity='0.95' d='M8 6h3v1h-3zM7 7h2v1h-2zM6 8h2v1h-2zM6 9h1v1h-1zM6 10h1v1h-1z'/></svg>") center / 100% 100% no-repeat !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  filter: drop-shadow(4px 4px 0 rgba(0, 30, 70, 0.22));
+  image-rendering: pixelated;
+}
+html[data-style="pixel"] .post-card:hover {
+  box-shadow: none !important;
+  filter: drop-shadow(6px 6px 0 rgba(0, 85, 165, 0.25));
+}
+html[data-style="pixel"] .drift-idle-bottle.far {
+  filter: none;
+  opacity: 0.6;
+}
+/* 軟木塞：咖啡色方塊、深色外框、右邊一條陰影 */
+html[data-style="pixel"] .post-card::before,
+html[data-style="pixel"] .drift-idle-bottle::before {
+  clip-path: none !important;
+  box-sizing: border-box;
+  background: #a67c52;
+  border: 3px solid #6b4a2e;
+  border-bottom: none;
+  box-shadow: inset -6px 0 0 #8a6440 !important;
+}
+html[data-style="pixel"] .drift-idle-bottle::before {
+  border-width: max(1px, 0.02em);
+  box-shadow: inset -0.04em 0 0 #8a6440 !important;
+}
+/* 瓶口：淺藍方塊、白色外框 */
+html[data-style="pixel"] .post-card::after,
+html[data-style="pixel"] .drift-idle-bottle::after {
+  clip-path: none !important;
+  box-sizing: border-box;
+  background: #e0f2fe;
+  border: 3px solid #ffffff;
+  box-shadow: 0 3px 0 rgba(0, 30, 70, 0.15) !important;
+}
+html[data-style="pixel"] .drift-idle-bottle::after {
+  border-width: max(1px, 0.015em);
+  box-shadow: none !important;
+}
+
+/* 🙂 emoji 換成像素圖示（pixel.js 畫好放在背景，原本的字變透明但還在，複製、翻譯都正常） */
+html[data-style="pixel"] .px-emoji {
+  display: inline-block;
+  width: 1.2em;
+  height: 1.2em;
+  line-height: 1.2em;
+  vertical-align: -0.22em;
+  overflow: hidden;
+  background: center / contain no-repeat;
+  image-rendering: pixelated;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none !important;
+  letter-spacing: 0;
+  text-indent: 0;
+}
+
+/* 🏠 吉祥物的小窩（左下角圓形魚缸）：像素魚缸圖本身就有圓形玻璃，不要再裁切、不要外框，才不會出現切線 */
+html[data-style="pixel"] #mascot-home {
+  clip-path: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  background-size: contain !important;
+  background-color: transparent !important;
+  overflow: visible !important;
+  image-rendering: pixelated;
+  opacity: 0.85;
+  filter: drop-shadow(4px 4px 0 rgba(0, 30, 70, 0.35));
+}
+html[data-style="pixel"] #mascot-home:hover,
+html[data-style="pixel"] #mascot-home:active,
+html[data-style="pixel"] body:has(#svg-mermecat-mascot.mascot-sleeping) #mascot-home {
+  border-color: transparent !important;
+  box-shadow: none !important;
+  filter: drop-shadow(4px 4px 0 rgba(0, 20, 40, 0.5));
+}
+
+/* 🗓️ 今日一題、🌊 我的海域：經典像素框（深色粗外框、四個角缺一格，左上亮、右下暗） */
+html[data-style="pixel"] #daily-question-card,
+html[data-style="pixel"] #my-ocean-card {
+  border: none !important;
+  background: #eaf6ff !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow:
+    0 -4px 0 0 #1a4c6d,
+    0 4px 0 0 #1a4c6d,
+    -4px 0 0 0 #1a4c6d,
+    4px 0 0 0 #1a4c6d,
+    0 10px 0 0 rgba(0, 30, 70, 0.3),
+    inset 4px 4px 0 0 #ffffff,
+    inset -4px -4px 0 0 #b9dcf2 !important;
+}
+
+/* 🐰 海兔遊戲：商店裡的背景縮圖（Q 版像素背景）放大也保持一格一格 */
+html[data-style="pixel"] .item-color-preview {
+  image-rendering: pixelated;
+}

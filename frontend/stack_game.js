@@ -269,7 +269,7 @@
         TOFU.forEach((tofu, i) => {
             const card = el('div', 'st-guide-card');
             const cv = el('canvas', 'st-guide-art');
-            const dpr = Math.min(2, window.devicePixelRatio || 1);
+            const dpr = canvasDpr();
             cv.width = 96 * dpr; cv.height = 64 * dpr;
             const ctx = cv.getContext('2d');
             const sc = 0.62 * dpr;
@@ -312,11 +312,17 @@
         startLoop();
     }
 
+    // 畫布解析度：像素風格時畫小一點再放大，看起來就是一格一格的（pixel.js）
+    function canvasDpr() {
+        const n = Math.min(2, window.devicePixelRatio || 1);
+        return window.PixelStyle ? window.PixelStyle.canvasDpr(n) : n;
+    }
+
     function sizeCanvas() {
         const stage = $('stStage');
         const canvas = $('stCanvas');
         if (!stage || !canvas) return;
-        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const dpr = canvasDpr();
         const w = stage.clientWidth, h = stage.clientHeight;
         if (!w || !h) return;
         canvas.width = Math.round(w * dpr);
