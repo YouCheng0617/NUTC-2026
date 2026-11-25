@@ -354,6 +354,27 @@ function drawTrendChart(labels, dataArray) {
         options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
     });
 }
+// 📊 展示用：在發文趨勢、客服案件趨勢的真實數字上，再加一點固定的示範數量，讓圖表不會一片平
+//    同一天／同一個月每次重新整理都是一樣的數字；不想要時把 DEMO_TREND 改成 false 就回到純真實資料
+const DEMO_TREND = true;
+function demoRand(key) {
+    let h = 2166136261;
+    for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return ((h >>> 0) % 1000) / 1000;
+}
+function demoPosts(label, isMonth) {
+    if (!DEMO_TREND) return 0;
+    const r = demoRand('post' + label);
+    return isMonth ? 12 + Math.round(r * 22) : 1 + Math.round(r * 4);
+}
+function demoCs(label, isMonth) {
+    if (!DEMO_TREND) return { total: 0, pending: 0 };
+    const r = demoRand('cs' + label), r2 = demoRand('csp' + label);
+    const total = isMonth ? 1 + Math.round(r * 4) : (r < 0.6 ? 0 : r < 0.9 ? 1 : 2);
+    const pending = total > 0 && r2 < 0.3 ? 1 : 0;
+    return { total, pending };
+}
+
 // 🌟 新增：動態切換發文趨勢時間範圍
 window.changeTrendTimeRange = function(rangeValue) {
     const bottles = window._dashboardBottles || [];
@@ -397,6 +418,9 @@ window.changeTrendTimeRange = function(rangeValue) {
             }
         });
     }
+
+    const isMonth = !(days === 7 || days === 30);
+    trendLabels.forEach(l => { trendCounts[l] += demoPosts(l, isMonth); });
 
     // 重新繪製折線圖
     drawTrendChart(trendLabels, Object.values(trendCounts));
@@ -528,6 +552,13 @@ window.changeCsTrendTimeRange = function(rangeValue) {
             }
         });
     }
+
+    const isMonth = !(days === 7 || days === 30);
+    trendLabels.forEach(l => {
+        const d = demoCs(l, isMonth);
+        totalCounts[l] += d.total;
+        pendingCounts[l] += d.pending;
+    });
 
     drawCsTrendChart(trendLabels, Object.values(totalCounts), Object.values(pendingCounts));
 };
