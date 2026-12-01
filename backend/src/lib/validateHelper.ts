@@ -12,3 +12,14 @@ export const parseLimit = (value: unknown, fallback: number, max: number): numbe
     if (!Number.isInteger(num) || num <= 0) return fallback;
     return Math.min(num, max);
 }
+
+/*
+ * 密碼規則：8～16 字元，要有大寫和小寫英文（跟前端註冊頁 login.html 的規則一樣）
+ * 前端擋過還是要在後端再檢查一次，不然直接呼叫 API 就能設成「1」這種密碼
+ * 回傳錯誤訊息；合格時回傳 null
+ */
+export const PASSWORD_RULE_MESSAGE = "密碼格式錯誤！請設定 8~16 字元，且必須包含大小寫英文。";
+export const checkPassword = (password: unknown): string | null => {
+    if (typeof password !== "string") return PASSWORD_RULE_MESSAGE;
+    return /^(?=.*[a-z])(?=.*[A-Z]).{8,16}$/.test(password) ? null : PASSWORD_RULE_MESSAGE;
+}

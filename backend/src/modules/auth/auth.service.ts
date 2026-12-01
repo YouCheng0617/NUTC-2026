@@ -2,6 +2,7 @@ import prisma from "../../lib/prisma.js";
 import { signHelper } from "../../lib/signHelper.js";   /*星座計算的工具函式*/
 import { hashPassword, comparePassword } from "../../lib/passWord.js"; /*密碼加密與比對的工具函式*/
 import { generateToken } from "../../lib/LogIn.js"; /*JWT的工具函式*/
+import { checkPassword } from "../../lib/validateHelper.js"; /*密碼強度規則*/
 import { sendEmailResetPassword, sendEmailVerification } from "../../lib/mailer.js";
 import { createNotification } from "../notification/notification.service.js";
 import { isBlockedBetween } from "../block/block.service.js";
@@ -65,6 +66,11 @@ export const createMember = async (memberData: MemberData) => {
         throw new Error("信箱格式錯誤，請填寫可收信的真實電子信箱!");
     }
     memberData.email = email;
+
+    const passwordError = checkPassword(memberData.password);
+    if (passwordError) {
+        throw new Error(passwordError);
+    }
 
     /*檢查email有無重複*/
     const existMember = await prisma.member.findUnique({
@@ -303,6 +309,10 @@ export const resetPassword = async (token: string, newPassword: string) => {
     if (!resetRecord || resetRecord.expiresAt < new Date()) {
         throw new Error("無效的重設憑證，請重新申請重設。");
     }
+    const passwordError = checkPassword(newPassword);
+    if (passwordError) {
+        throw new Error(passwordError);
+    }
     const hashedPassword = await hashPassword(newPassword);
 
     await prisma.$transaction([
@@ -312,6 +322,8 @@ export const resetPassword = async (token: string, newPassword: string) => {
                 password: hashedPassword,
                 logins_failed: 0,
                 locked_time: null,
+                /*重設密碼後，之前在所有裝置的登入一律失效（帳號被盜時，對方手上的憑證也跟著作廢）*/
+                tokens_valid_after: new Date(),
             }
         }),
         prisma.passwordReset.delete({

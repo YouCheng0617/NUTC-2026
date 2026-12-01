@@ -7,6 +7,19 @@ import {
     NOTE_APPROVED, NOTE_REJECTED,
 } from "./sticky-note/sticky-note.service.js";
 import { drawTarot, getTarotDailyStatus, requestTarotReading } from "./tarot/tarot.service.js";
+
+/*
+ * 會上排行榜的小遊戲：只收這兩款、這三種難度
+ * maxScore 是「正常玩不可能超過」的上限，擋掉直接呼叫 API 灌的離譜分數
+ *   接住小瓶：30 秒，一個瓶子最多 20 分 → 實際玩大約一兩千分
+ *   瓶命射擊：一發最多 50 分（連擊 5 倍），可以打時間補給延長 → 給比較寬
+ */
+const RANKED_GAMES: Record<string, { maxScore: number }> = {
+    "catch-bottle": { maxScore: 20000 },
+    "bottle_shooter": { maxScore: 100000 },
+};
+const RANKED_DIFFICULTIES = new Set(["EASY", "NORMAL", "HARD"]);
+
 export class GameController {
     /*儲存遊戲紀錄*/
     async postGameRecord(req: AuthRequest, res: Response) {
@@ -21,10 +34,18 @@ export class GameController {
             if (!game_name) {
                 return res.status(400).json({ message: "請提供遊戲名稱" });
             }
-            if (!difficulty || typeof score !== "number") {
+            const rule = RANKED_GAMES[game_name as string];
+            if (!rule) {
+                return res.status(400).json({ message: "沒有這個遊戲" });
+            }
+            const level = typeof difficulty === "string" ? difficulty.toUpperCase() : "";
+            if (!RANKED_DIFFICULTIES.has(level)) {
                 return res.status(400).json({ message: "請提供有效的難度和分數" });
             }
-            const record = await saveGameRecord(memberId, game_name as string, difficulty, score);
+            if (!Number.isInteger(score) || score < 0 || score > rule.maxScore) {
+                return res.status(400).json({ message: "分數不正確" });
+            }
+            const record = await saveGameRecord(memberId, game_name as string, level, score);
             return res.status(200).json({
                 message: "遊戲紀錄已儲存",
                 data: record

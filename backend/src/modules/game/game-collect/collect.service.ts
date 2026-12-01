@@ -317,9 +317,20 @@ export async function exchangeChestService(
     if (gainNormalChest > 0) exchangeUpdateData.normal_chests = { increment: gainNormalChest };
     if (gainPremiumChest > 0) exchangeUpdateData.premium_chests = { increment: gainPremiumChest };
 
-    const updatedMember = await prisma.member.update({
-        where: { member_id: memberId },
+    // 帶條件更新：餘額條件寫在 where 裡，同時送多個請求也不會把碎片扣成負的、多換寶箱
+    const { count: exchanged } = await prisma.member.updateMany({
+        where: {
+            member_id: memberId,
+            ...(costNormal > 0 ? { normal_fragments: { gte: costNormal } } : {}),
+            ...(costPremium > 0 ? { premium_fragments: { gte: costPremium } } : {}),
+        },
         data: exchangeUpdateData,
+    });
+    if (exchanged === 0) {
+        throw new Error(costNormal > 0 ? `普通碎片不足！需要 ${costNormal} 個` : `高級碎片不足！需要 ${costPremium} 個`);
+    }
+    const updatedMember = await prisma.member.findUniqueOrThrow({
+        where: { member_id: memberId },
         select: {
             normal_fragments: true,
             premium_fragments: true,
@@ -380,10 +391,17 @@ export async function openChestService(
         chestDeductData.premium_chests = { decrement: count };
     }
 
-    await prisma.member.update({
-        where: { member_id: memberId },
+    // 帶條件扣寶箱：數量不夠就不扣（controller 已經排隊，這裡再保險一次，不會扣成負的）
+    const { count: deducted } = await prisma.member.updateMany({
+        where: {
+            member_id: memberId,
+            ...(chestType === "NORMAL" ? { normal_chests: { gte: count } } : { premium_chests: { gte: count } }),
+        },
         data: chestDeductData
     });
+    if (deducted === 0) {
+        throw new Error(chestType === "NORMAL" ? `普通寶箱數量不足！需要 ${count} 個` : `高級寶箱數量不足！需要 ${count} 個`);
+    }
 
     // 依序抽取碎片 (必定開出對應稀有度)
     const results: UnlockPieceResult[] = [];
@@ -659,9 +677,20 @@ export async function puzzleSignInService(memberId: number) {
     if (gainNormalChest > 0) updateData.normal_chests = { increment: gainNormalChest };
     if (gainPremiumChest > 0) updateData.premium_chests = { increment: gainPremiumChest };
 
-    const updatedMember = await prisma.member.update({
-        where: { member_id: memberId },
+    // 帶條件更新：只有今天還沒簽過才會成功，同時送多個請求也只會領到一次寶箱
+    const todayStart = new Date(`${todayStr}T00:00:00+08:00`);
+    const { count: signed } = await prisma.member.updateMany({
+        where: {
+            member_id: memberId,
+            OR: [{ puzzle_last_sign_in_date: null }, { puzzle_last_sign_in_date: { lt: todayStart } }]
+        },
         data: updateData,
+    });
+    if (signed === 0) {
+        throw new Error("今天已經領取過拼圖簽到寶箱囉！明天再來吧～");
+    }
+    const updatedMember = await prisma.member.findUniqueOrThrow({
+        where: { member_id: memberId },
         select: {
             normal_fragments: true,
             premium_fragments: true,
