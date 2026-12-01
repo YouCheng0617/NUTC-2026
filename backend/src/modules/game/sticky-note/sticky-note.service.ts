@@ -75,31 +75,55 @@ const reviewNoteByAi = async (noteId: number, memberId: number, content: string)
             aiData = ((await response.json()) as { data?: typeof aiData }).data;
         }
         if (!response.ok) {
-            console.warn(`⚠️ 便利貼 #${noteId} AI 審核回傳 ${response.status}，留給管理員審`);
+            // 留在待審：AI 審核程式（ai_db_worker.py）來拿待審瓶子時會一起拿到便利貼（見 getPendingNotesForAi）
+            console.warn(`⚠️ 便利貼 #${noteId} AI 服務回傳 ${response.status}，改由 AI 審核程式處理`);
             return;
         }
     } catch (error) {
-        console.warn(`⚠️ 便利貼 #${noteId} 連不到 AI 服務，留給管理員審:`, error);
+        console.warn(`⚠️ 便利貼 #${noteId} 連不到 AI 服務，改由 AI 審核程式處理:`, error);
         return;
     }
 
     if (!aiData || AI_UNAVAILABLE_REASONS.has(aiData.ai_reason ?? "")) {
-        console.warn(`⚠️ 便利貼 #${noteId} AI 暫時無法審核，留給管理員審`);
+        console.warn(`⚠️ 便利貼 #${noteId} AI 暫時無法審核，改由 AI 審核程式處理`);
         return;
     }
 
-    const passed = aiData.ai_status === "通過";
+    await applyNoteReview(noteId, aiData.ai_status === "通過", aiData.ai_reason);
+}
+
+/* 寫入便利貼的 AI 審核結果（後端直接問 AI、或 AI 審核程式回寫都走這裡） */
+export const applyNoteReview = async (noteId: number, passed: boolean, reason?: string | null) => {
     // 只改還在待審的：AI 還沒回來前管理員可能已經先審了
+    const note = await prisma.daliyNote.findUnique({ where: { id: noteId }, select: { member_id: true } });
+    if (!note) return false;
     const updated = await prisma.daliyNote.updateMany({
         where: { id: noteId, status: NOTE_PENDING },
         data: {
             status: passed ? NOTE_APPROVED : NOTE_REJECTED,
-            violation_reason: passed ? null : (aiData.ai_reason || null),
+            violation_reason: passed ? null : (reason || null),
         }
     });
     if (updated.count > 0 && !passed) {
-        await notifyNoteRejected(memberId, aiData.ai_reason);
+        await notifyNoteRejected(note.member_id, reason);
     }
+    return true;
+}
+
+/*
+ * 給 AI 審核程式的待審便利貼，混在 GET /admin/bottles 的清單裡
+ * AI 伺服器不是我們管、沒辦法加便利貼的審核接口，所以借用瓶子的審核流程：
+ * 便利貼的編號用負數（-便利貼 id），審核程式回寫 PUT /admin/bottles/review 時再依負數分回便利貼
+ */
+export const NOTE_ID_SIGN = -1;
+export const getPendingNotesForAi = async () => {
+    const notes = await prisma.daliyNote.findMany({
+        where: { status: NOTE_PENDING },
+        select: { id: true, content: true },
+        orderBy: { id: "asc" },
+        take: 50,
+    });
+    return notes.map(n => ({ bottle_id: NOTE_ID_SIGN * n.id, content: n.content, status: NOTE_PENDING, is_daily_note: true }));
 }
 
 /* 🔔 便利貼被判違規，通知作者 */

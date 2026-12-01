@@ -1,6 +1,7 @@
 import { isValidId } from "../../lib/validateHelper.js";
 import type { Response, Request } from "express";
-import type { AuthRequest } from "../middleware/auth.middleware.js";
+import { isAiRequest, type AuthRequest } from "../middleware/auth.middleware.js";
+import { getPendingNotesForAi, applyNoteReview } from "../game/sticky-note/sticky-note.service.js";
 import {
     getAllMembers,
     changeMemberStatus,
@@ -128,9 +129,11 @@ export class AdminController {
     async getBottlesList(req: Request, res: Response) {
         try {
             const bottles = await getAllBottlesForAdmin();
+            // AI 審核程式來拿清單時，順便附上待審的便利貼（編號是負數）；管理員的後台畫面不會看到
+            const notes = isAiRequest(req) ? await getPendingNotesForAi() : [];
             res.status(200).json({
                 message: "全站瓶子列表獲取成功",
-                data: bottles
+                data: [...bottles, ...notes]
             });
         } catch (error) {
             console.error("Error fetching bottles list:", error);
@@ -146,6 +149,16 @@ export class AdminController {
             if (!bottle_id || status === undefined || ![1, 2].includes(status)) {
                 return res.status(400).json({
                     message: "請提供有效的 bottle_id 和 status，並且狀態只能是 1 (通過) 或 2 (違規)"
+                });
+            }
+
+            // 負數編號是便利貼（見 getPendingNotesForAi）：寫回便利貼的審核結果
+            if (typeof bottle_id === "number" && Number.isInteger(bottle_id) && bottle_id < 0) {
+                const found = await applyNoteReview(-bottle_id, status === 1, violation_reason);
+                if (!found) return res.status(404).json({ message: "找不到該便利貼" });
+                return res.status(200).json({
+                    message: `便利貼 #${-bottle_id} 審核結果：${status === 1 ? '通過' : '違規'}`,
+                    data: { status, violation_reason: status === 1 ? null : (violation_reason || null) }
                 });
             }
 
