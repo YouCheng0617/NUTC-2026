@@ -1,4 +1,4 @@
-import { isValidId } from "../../lib/validateHelper.js";
+import { isValidId, checkProfileText } from "../../lib/validateHelper.js";
 import { checkLinks } from "../../lib/linkGuard.js";
 import type { Request, Response } from "express";
 import { type AuthRequest } from "../middleware/auth.middleware.js";
@@ -235,6 +235,10 @@ export class AuthController {
             if (allow_follow !== undefined && typeof allow_follow !== "boolean") {
                 return res.status(400).json({ message: "allow_follow 必須是 true 或 false" });
             }
+            const textError = checkProfileText({ name, bio, blood_type });
+            if (textError) {
+                return res.status(400).json({ message: textError });
+            }
 
             // 自介也支援 Markdown 連結，一樣要檢查
             const linkError = await checkLinks(name, bio);
@@ -261,7 +265,8 @@ export class AuthController {
             }
 
             console.error('updateMemberData Controller 錯誤:', error);
-            return res.status(500).json({ message: '伺服器發生錯誤，請稍後再試', data: String(error) });
+            /*錯誤細節只留在伺服器 log，不回傳給前端*/
+            return res.status(500).json({ message: '伺服器發生錯誤，請稍後再試' });
         }
     }
     async followMembers(req: AuthRequest, res: Response) {

@@ -23,3 +23,25 @@ export const checkPassword = (password: unknown): string | null => {
     if (typeof password !== "string") return PASSWORD_RULE_MESSAGE;
     return /^(?=.*[a-z])(?=.*[A-Z]).{8,16}$/.test(password) ? null : PASSWORD_RULE_MESSAGE;
 }
+
+/*
+ * 名字、自介的長度上限（跟前端個人頁編輯欄位的 maxlength 一樣）
+ * 回傳錯誤訊息；沒問題時回傳 null。undefined 代表這次沒有要改，直接通過
+ */
+export const NAME_MAX = 30;
+export const BIO_MAX = 500;
+export const checkProfileText = (fields: { name?: unknown; bio?: unknown; blood_type?: unknown }, requireName = false): string | null => {
+    const { name, bio, blood_type } = fields;
+    if (name !== undefined || requireName) {
+        if (typeof name !== "string" || name.trim() === "") return "名字不能空白";
+        if (Array.from(name).length > NAME_MAX) return `名字最多 ${NAME_MAX} 個字`;
+    }
+    if (bio !== undefined && bio !== null) {
+        if (typeof bio !== "string") return "自介格式錯誤";
+        if (Array.from(bio).length > BIO_MAX) return `自介最多 ${BIO_MAX} 個字`;
+    }
+    if (blood_type !== undefined && blood_type !== null) {
+        if (typeof blood_type !== "string" || blood_type.length > 10) return "血型格式錯誤";
+    }
+    return null;
+}

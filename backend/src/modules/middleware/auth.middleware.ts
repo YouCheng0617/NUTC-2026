@@ -26,6 +26,17 @@ export const isAiRequest = (req: Request): boolean => {
     return typeof aiApiKey === "string" && aiApiKey === secret;
 };
 
+/*
+ * AI 審核程式只會用到這兩支 API：拿待審瓶子清單、回寫審核結果
+ * 金鑰只在這兩支有效，其他後台功能（停權、看匿名真名、發通知…）一律要真的管理員登入，
+ * 這樣就算金鑰外流，也不等於整個後台被拿走
+ */
+const AI_ALLOWED_ROUTES = new Set(["GET /admin/bottles", "PUT /admin/bottles/review"]);
+const isAiAllowed = (req: Request): boolean => {
+    const path = req.originalUrl.split("?")[0]!.replace(/\/+$/, "");
+    return AI_ALLOWED_ROUTES.has(`${req.method} ${path}`) && isAiRequest(req);
+};
+
 
 interface DecodedToken extends TokenPayload {
     iat?: number;
@@ -39,10 +50,13 @@ export const isTokenRevoked = (iat: number | undefined, validAfter: Date | null 
     !!validAfter && (iat ?? 0) < Math.floor(validAfter.getTime() / 1000);
 
 export const authCheck = async (req: AuthRequest, res: Response, next: NextFunction) => {
-    /*給AI用的*/
-    if (isAiRequest(req)) {
-        console.log("系統提示：AI通過驗證");
+    /*給AI用的（只限 AI_ALLOWED_ROUTES 那兩支）*/
+    if (isAiAllowed(req)) {
         return next();
+    }
+    if (isAiRequest(req)) {
+        /*金鑰對、但不是允許的 API：留 log 方便發現 AI 審核程式打錯網址*/
+        console.warn(`⚠️ AI 金鑰用在不允許的 API：${req.method} ${req.originalUrl}`);
     }
 
     /*給人用的*/
@@ -104,8 +118,7 @@ export const authCheck = async (req: AuthRequest, res: Response, next: NextFunct
 /*辨識對方是不是管理員 (Schema 升級版)*/
 export const adminCheck = async (req: AuthRequest, res: Response, next: NextFunction) => {
     try {
-        if (isAiRequest(req)) {
-            console.log("系統提示：AI通過驗證");
+        if (isAiAllowed(req)) {
             return next();
         }
 

@@ -125,17 +125,20 @@ document.addEventListener('DOMContentLoaded', () => {
                 const realResponse = data.reply || "抱歉，系統目前有些忙碌... 🤖";
 
                 contentDiv.innerHTML = '';
+                // AI 的回覆一律當純文字逐字放上去：以前用 innerHTML += 字，回覆裡如果有 HTML 標籤會被當成網頁執行
+                // 用 Array.from 一次拿一個完整的字，emoji 不會被拆成兩半
+                const chars = Array.from(String(realResponse));
                 let index = 0;
                 typingInterval = setInterval(() => {
-                    // 處理換行符號
-                    if (realResponse.charAt(index) === '\n') {
-                        contentDiv.innerHTML += '<br>';
+                    const ch = chars[index];
+                    if (ch === '\n') {
+                        contentDiv.appendChild(document.createElement('br'));
                     } else {
-                        contentDiv.innerHTML += realResponse.charAt(index);
+                        contentDiv.appendChild(document.createTextNode(ch));
                     }
                     scrollToBottom();
                     index++;
-                    if (index >= realResponse.length) {
+                    if (index >= chars.length) {
                         finishGeneration();
                     }
                 }, 30);
