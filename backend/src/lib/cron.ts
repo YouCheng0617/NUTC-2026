@@ -1,6 +1,7 @@
 import cron from "node-cron";
 import prisma from "../lib/prisma.js";
 import { executeDueDeletions } from "../modules/account-deletion/accountDeletion.service.js";
+import { cleanupOldCounters } from "../socket/dailyCounter.js";
 
 export function initCron() {
     cron.schedule("0 0 * * *", async () => {
@@ -24,6 +25,9 @@ export function initCron() {
                 prisma.passwordReset.deleteMany({ where: { expiresAt: { lt: now } } }),
             ]);
             console.log(`✅ 清理成功，驗證憑證 ${verifications.count} 筆、重設憑證 ${resets.count} 筆`);
+            /*海兔遊戲的每日次數只需要留最近幾天*/
+            const counters = await cleanupOldCounters();
+            if (counters > 0) console.log(`✅ 清除 7 天前的海兔每日次數 ${counters} 筆`);
         } catch (error: any) {
             console.error("❌ 清除過期憑證失敗:", error);
         }

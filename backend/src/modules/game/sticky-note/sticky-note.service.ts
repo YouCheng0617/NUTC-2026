@@ -54,19 +54,30 @@ export const createDailyNote = async (member_id: number, content: string) => {
 /* 🤖 把便利貼送給 AI 服務（/api/analyze）審核
  * AI 沒回應就留在待審，讓管理員在後台審 */
 const reviewNoteByAi = async (noteId: number, memberId: number, content: string) => {
-    let aiData: { ai_status?: string; ai_reason?: string } | undefined;
+    let aiData: { ai_status?: string | undefined; ai_reason?: string | undefined } | undefined;
+    const post = (path: string) => fetch(aiServiceUrl(path), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content }),
+        signal: AbortSignal.timeout(AI_REVIEW_TIMEOUT_MS),
+    });
     try {
-        const response = await fetch(aiServiceUrl("/api/analyze"), {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ content }),
-            signal: AbortSignal.timeout(AI_REVIEW_TIMEOUT_MS),
-        });
+        let response = await post("/api/analyze");
+        if (response.status === 404) {
+            // AI 服務有兩個版本：api_server.py 有 /api/analyze，api.py 只有 /api/check（回傳格式不同）
+            // 伺服器上開的是 api.py 時改打 /api/check，便利貼才不會一直卡在待審
+            response = await post("/api/check");
+            if (response.ok) {
+                const r = (await response.json()) as { status?: string; reason?: string };
+                aiData = { ai_status: r.status, ai_reason: r.reason };
+            }
+        } else if (response.ok) {
+            aiData = ((await response.json()) as { data?: typeof aiData }).data;
+        }
         if (!response.ok) {
             console.warn(`⚠️ 便利貼 #${noteId} AI 審核回傳 ${response.status}，留給管理員審`);
             return;
         }
-        aiData = ((await response.json()) as { data?: typeof aiData }).data;
     } catch (error) {
         console.warn(`⚠️ 便利貼 #${noteId} 連不到 AI 服務，留給管理員審:`, error);
         return;

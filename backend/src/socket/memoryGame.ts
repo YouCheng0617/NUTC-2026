@@ -5,7 +5,7 @@ import prisma from '../lib/prisma.js';
 import { gameConfig } from './gameConfig.js';
 import { applyQuitPenalty } from './quitPenalty.js';
 import { milestonesReached, MILESTONES } from './memoryRewards.js';
-import { getTodayDateStr } from './petGame.service.js';
+import { addDaily, getDaily } from './dailyCounter.js';
 
 /*
  * 記憶翻牌對決（連線房間裡的小遊戲）
@@ -65,8 +65,13 @@ interface MemoryGame {
 }
 
 /* 同一組贏家／輸家帳號當天已經算了幾場勝場：放記憶體就好，後端重開當天重算 */
+/*
+ * 勝場上限（存在資料庫 DailyCounter，伺服器重開不會歸零）
+ * - 每天贏同一位對手最多算 3 場
+ * - 每天總共最多算 20 場：開很多分身帳號輪流輸給自己也刷不快（100 勝王座至少要 5 天）
+ */
 const DAILY_WINS_PER_OPPONENT = 3;
-const pairWins = { date: '', counts: new Map<string, number>() };
+const DAILY_WINS_TOTAL = 20;
 
 const games = new Map<string, MemoryGame>();
 
@@ -260,13 +265,13 @@ const finishGame = async (io: Server, game: MemoryGame) => {
     const winnerMemberId = winner ? (winner.memberId ?? memberOf(io, winner.socketId)) : undefined;
     if (!winner || !winnerMemberId || game.distinctMembersAtStart < cfg.minPlayers) return;
 
-    const skipped = winSkipReason(game, winnerMemberId);
-    if (skipped) {
-        io.to(winner.socketId).emit('memory_win_skipped', { message: skipped });
-        return;
-    }
-
     try {
+        const skipped = await winSkipReason(game, winnerMemberId);
+        if (skipped) {
+            io.to(winner.socketId).emit('memory_win_skipped', { message: skipped });
+            return;
+        }
+
         const result = await recordWin(winnerMemberId);
         io.to(winner.socketId).emit('memory_win_recorded', {
             ...result,
@@ -278,16 +283,19 @@ const finishGame = async (io: Server, game: MemoryGame) => {
 };
 
 /* 防分身互刷：這場勝場不算的原因（算的話回 null，並把同組對手的場數 +1） */
-const winSkipReason = (game: MemoryGame, winnerMemberId: number): string | null => {
+const winSkipReason = async (game: MemoryGame, winnerMemberId: number): Promise<string | null> => {
     if (game.players.some(p => p.flips === 0)) return '有玩家整局都沒翻牌，這局不算勝場。';
 
-    const today = getTodayDateStr();
-    if (pairWins.date !== today) { pairWins.date = today; pairWins.counts.clear(); }
-    const keys = game.membersAtStart.filter(id => id !== winnerMemberId).map(id => `${winnerMemberId}:${id}`);
-    if (keys.some(k => (pairWins.counts.get(k) ?? 0) >= DAILY_WINS_PER_OPPONENT)) {
+    const opponents = [...new Set(game.membersAtStart.filter(id => id !== winnerMemberId))];
+    const counts = await Promise.all(opponents.map(id => getDaily(winnerMemberId, `memory_vs:${id}`)));
+    if (counts.some(c => c >= DAILY_WINS_PER_OPPONENT)) {
         return `今天贏同一位對手已經算滿 ${DAILY_WINS_PER_OPPONENT} 場，這局不算勝場，明天再來！`;
     }
-    keys.forEach(k => pairWins.counts.set(k, (pairWins.counts.get(k) ?? 0) + 1));
+    // 總勝場上限用帶條件的加法：額滿就不加
+    if (await addDaily(winnerMemberId, 'memory_wins', 1, { limit: DAILY_WINS_TOTAL }) !== 'ok') {
+        return `今天已經算滿 ${DAILY_WINS_TOTAL} 場勝場了，這局不算，明天再來！`;
+    }
+    await Promise.all(opponents.map(id => addDaily(winnerMemberId, `memory_vs:${id}`, 1)));
     return null;
 };
 

@@ -1,6 +1,7 @@
 import prisma from '../lib/prisma.js';
 import { gameConfig } from './gameConfig.js';
 import { ensureJokerSkin, jokerStyleSwitchable, cardBackSwitchable, canSendDoodle } from './memoryRewards.js';
+import { addDaily, cooldownLeftSec } from './dailyCounter.js';
 
 export const renamePet = async (memberId: number, newName: string) => {
 
@@ -31,10 +32,7 @@ export const renamePet = async (memberId: number, newName: string) => {
         }
     });
 };
-// 財富自由兌換的冷卻與每日次數：放在記憶體即可，不需要動到資料表（後端重開當天次數會重算）
-const moneyExchangeLog = new Map<number, { last: number; date: string; count: number }>();
-// 跳動音符收集的冷卻（上次收集的時間戳）與當天已收的分數
-const musicNoteLog = new Map<number, { last: number; date: string; earned: number }>();
+// 財富自由兌換、跳動音符的每日次數與冷卻：存在資料庫 DailyCounter（見 dailyCounter.ts），伺服器重開不會歸零
 
 export type PetActionType = keyof typeof gameConfig.actions;
 
@@ -68,22 +66,15 @@ export const interactPet = async (memberId: number, actionType: PetActionType) =
             throw new Error("尚未擁有財富自由特效，無法兌換！");
         }
 
-        // 以下檢查與寫入冷卻之間沒有 await，同一個人同時送多個請求也不會重複通過
-        const today = getTodayDateStr(now);
-        const log = moneyExchangeLog.get(memberId) ?? { last: 0, date: today, count: 0 };
-        if (log.date !== today) { log.date = today; log.count = 0; }
-
-        const waited = (now.getTime() - log.last) / 1000;
-        if (waited < action.cdSeconds) {
-            throw new Error(`兌換冷卻中！還需等待 ${Math.ceil(action.cdSeconds - waited)} 秒。`);
-        }
-        if (dailyLimit > 0 && log.count >= dailyLimit) {
+        // 次數與冷卻存在資料庫（伺服器重開不會歸零），條件寫在更新裡，同時送多個請求也只會通過一個
+        const result = await addDaily(memberId, 'money_exchange', 1, { limit: dailyLimit, cooldownMs: action.cdSeconds * 1000 });
+        if (result === 'limit') {
             throw new Error(`今天的兌換次數已用完（每天 ${dailyLimit} 次），明天再來！`);
         }
-
-        log.last = now.getTime();
-        log.count += 1;
-        moneyExchangeLog.set(memberId, log);
+        if (result === 'cooldown') {
+            const left = await cooldownLeftSec(memberId, 'money_exchange', action.cdSeconds * 1000);
+            throw new Error(`兌換冷卻中！還需等待 ${left} 秒。`);
+        }
 
         return await prisma.pet.update({
             where: { member_id: memberId },
@@ -98,22 +89,17 @@ export const interactPet = async (memberId: number, actionType: PetActionType) =
         }
 
         if (actionType === 'MUSIC_NOTE') {
-            // 檢查與寫入冷卻之間沒有 await，同時送多個請求也只會通過一個
-            const today = getTodayDateStr(now);
-            const log = musicNoteLog.get(memberId) ?? { last: 0, date: today, earned: 0 };
-            if (log.date !== today) { log.date = today; log.earned = 0; }
-
-            const waited = (now.getTime() - log.last) / 1000;
-            if (waited < action.cdSeconds) {
-                throw new Error("收集太快了，請稍等一下！");
-            }
+            // 今天收了幾分、上次收的時間存在資料庫；條件寫在更新裡，同時送多個請求也只會通過一個
+            const result = await addDaily(memberId, 'music_note', action.reward, {
+                limit: gameConfig.musicGame.dailyCoinLimit, cooldownMs: action.cdSeconds * 1000,
+            });
             // 這句不能含「冷卻／稍等／太快」，前端看到那些字會一直重送
-            if (log.earned + action.reward > gameConfig.musicGame.dailyCoinLimit) {
+            if (result === 'limit') {
                 throw new Error("今天的音符已經收滿了，明天再來！");
             }
-            log.last = now.getTime();
-            log.earned += action.reward;
-            musicNoteLog.set(memberId, log);
+            if (result === 'cooldown') {
+                throw new Error("收集太快了，請稍等一下！");
+            }
 
             return await prisma.pet.update({
                 where: { member_id: memberId },
@@ -170,6 +156,9 @@ export const buyShopItem = async (
     category: 'pet_color' | 'background_color' | 'background_effects',
     itemName: string
 ) => {
+    if (!['pet_color', 'background_color', 'background_effects'].includes(category) || typeof itemName !== 'string') {
+        throw new Error("無效的商品！");
+    }
 
     const pet = await prisma.pet.findUnique({
         where: { member_id: memberId },
@@ -209,13 +198,16 @@ export const buyShopItem = async (
         });
     }
 
-    const categoryConfig = gameConfig.shop[category] as Record<string, number>;
-    if (!categoryConfig || !(itemName in categoryConfig)) {
+    // 只認商品表自己的欄位：以前用 `in`，送 toString 這類內建名字會通過檢查、讓伺服器出錯
+    const categoryConfig = Object.hasOwn(gameConfig.shop, category)
+        ? gameConfig.shop[category] as Record<string, number>
+        : undefined;
+    if (!categoryConfig || typeof itemName !== 'string' || !Object.hasOwn(categoryConfig, itemName)) {
         throw new Error("無效的商品！");
     }
 
-    const price = categoryConfig?.[itemName]
-    if (price === undefined) {
+    const price = categoryConfig[itemName];
+    if (typeof price !== 'number') {
         throw new Error("找不到該商品或價格未設定！");
     }
     if (pet.coin < price) {

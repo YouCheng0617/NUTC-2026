@@ -100,6 +100,22 @@ model Member {
   deletionRequests  AccountDeletionRequest[]
   broadcastReads    BroadcastRead[]
   broadcastTargets  BroadcastTarget[] // 指定發給這個會員的通知
+  dailyCounters     DailyCounter[] // 海兔遊戲每日次數／上限
+}
+
+// 海兔遊戲的每日次數與冷卻（財富自由兌換、跳動音符、翻牌對決勝場上限）
+// 以前放在伺服器記憶體，伺服器一重開當天次數就歸零；存資料庫才不會被重開洗掉
+model DailyCounter {
+  id        Int       @id @default(autoincrement())
+  member_id Int
+  key       String // 計數項目：money_exchange、music_note、memory_wins、memory_vs:<對手 member_id>
+  date      String // 台北時間 YYYY-MM-DD
+  count     Int       @default(0) // 今天累計的次數或分數
+  last_at   DateTime? // 上次動作時間（冷卻用）
+
+  member Member @relation(fields: [member_id], references: [member_id], onDelete: Cascade)
+
+  @@unique([member_id, key, date])
 }
 
 model BlacklistedToken {
